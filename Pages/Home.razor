@@ -1,0 +1,199 @@
+@page "/"
+
+<PageTitle>Uncruble Tic-Tac-Toe</PageTitle>
+
+<div class="game-container">
+    <h1 class="game-title">Uncrunble Tic-Tac-Toe</h1>
+    
+    <div class="status-panel">
+        <h2 class="status-msg @_statusClass">@_gameMessage</h2>
+    </div>
+
+    <div class="board">
+        @for (int i = 0; i < 9; i++)
+        {
+            int index = i;
+            <div class="cell @GetCellClass(index)" @onclick="() => MakeMove(index)">
+                @_board[index]
+            </div>
+        }
+    </div>
+
+    <button class="reset-btn" @onclick="ResetGame">Reiniciar Jogo</button>
+</div>
+
+@code {
+    private char[] _board = new char[9];
+    private char _player = 'X';
+    private char _ai = 'O';
+    private bool _gameOver = false;
+    private bool _isAiThinking = false;
+    private string _gameMessage = "Sua vez!";
+    private string _statusClass = "turn-player";
+
+    protected override void OnInitialized()
+    {
+        ResetGame();
+    }
+
+    private void ResetGame()
+    {
+        for (int i = 0; i < 9; i++) _board[i] = ' ';
+        _gameOver = false;
+        _isAiThinking = false;
+        _gameMessage = "Sua vez!";
+        _statusClass = "turn-player";
+        StateHasChanged();
+    }
+
+    private string GetCellClass(int index)
+    {
+        if (_board[index] == 'X') return "cell-x";
+        if (_board[index] == 'O') return "cell-o";
+        return "";
+    }
+
+    private async Task MakeMove(int index)
+    {
+        if (_gameOver || _board[index] != ' ' || _isAiThinking) return;
+
+        // Jogador faz o movimento
+        _board[index] = _player;
+        
+        if (CheckWin(_player))
+        {
+            EndGame("Você Venceu! (Impossível)", "win-player");
+            return;
+        }
+        else if (CheckTie())
+        {
+            EndGame("Empate!", "tie");
+            return;
+        }
+
+        _isAiThinking = true;
+        _gameMessage = "IA pensando...";
+        _statusClass = "turn-ai";
+        StateHasChanged();
+
+        // Pequeno delay para melhorar a experiência do usuário
+        await Task.Delay(300);
+
+        // IA faz o movimento
+        int bestMove = GetBestMove();
+        if (bestMove != -1)
+        {
+            _board[bestMove] = _ai;
+
+            if (CheckWin(_ai))
+            {
+                EndGame("A IA Venceu!", "win-ai");
+            }
+            else if (CheckTie())
+            {
+                EndGame("Empate!", "tie");
+            }
+            else
+            {
+                _gameMessage = "Sua vez!";
+                _statusClass = "turn-player";
+            }
+        }
+        
+        _isAiThinking = false;
+    }
+
+    private void EndGame(string message, string statusClass)
+    {
+        _gameOver = true;
+        _gameMessage = message;
+        _statusClass = statusClass;
+    }
+
+    private bool CheckWin(char player)
+    {
+        int[,] w = new int[,] {
+            {0,1,2}, {3,4,5}, {6,7,8}, // Linhas
+            {0,3,6}, {1,4,7}, {2,5,8}, // Colunas
+            {0,4,8}, {2,4,6}           // Diagonais
+        };
+
+        for (int i = 0; i < 8; i++)
+        {
+            if (_board[w[i, 0]] == player && _board[w[i, 1]] == player && _board[w[i, 2]] == player)
+                return true;
+        }
+        return false;
+    }
+
+    private bool CheckTie()
+    {
+        foreach (var cell in _board)
+        {
+            if (cell == ' ') return false;
+        }
+        return true;
+    }
+
+    // Minimax Algorithm
+    private int GetBestMove()
+    {
+        int bestScore = int.MinValue;
+        int move = -1;
+
+        for (int i = 0; i < 9; i++)
+        {
+            if (_board[i] == ' ')
+            {
+                _board[i] = _ai;
+                int score = Minimax(_board, 0, false);
+                _board[i] = ' ';
+                
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    move = i;
+                }
+            }
+        }
+        return move;
+    }
+
+    private int Minimax(char[] board, int depth, bool isMaximizing)
+    {
+        if (CheckWin(_ai)) return 10 - depth; // Preferir vitórias mais rápidas
+        if (CheckWin(_player)) return depth - 10;
+        if (CheckTie()) return 0;
+
+        if (isMaximizing)
+        {
+            int bestScore = int.MinValue;
+            for (int i = 0; i < 9; i++)
+            {
+                if (board[i] == ' ')
+                {
+                    board[i] = _ai;
+                    int score = Minimax(board, depth + 1, false);
+                    board[i] = ' ';
+                    bestScore = Math.Max(score, bestScore);
+                }
+            }
+            return bestScore;
+        }
+        else
+        {
+            int bestScore = int.MaxValue;
+            for (int i = 0; i < 9; i++)
+            {
+                if (board[i] == ' ')
+                {
+                    board[i] = _player;
+                    int score = Minimax(board, depth + 1, true);
+                    board[i] = ' ';
+                    bestScore = Math.Min(score, bestScore);
+                }
+            }
+            return bestScore;
+        }
+    }
+}
